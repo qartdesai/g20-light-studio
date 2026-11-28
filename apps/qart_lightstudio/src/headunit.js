@@ -6,11 +6,21 @@ const engine = require('./engine.js');
 const { Panel } = require('./panel.js');
 const telemetry = require('./mgu-telemetry.js');
 const headlights = require('./headlight-mgu.js');
+// A slow HMI must never hold MainApp's loading state forever.
+function bounded(label, fn, ms) {
+    let timer;
+    return Promise.race([
+        Promise.resolve().then(fn),
+        new Promise((resolve, reject) => { timer = setTimeout(() => reject(Error(label + ' timeout')), ms); })
+    ]).then(v => { clearTimeout(timer); return v; }, err => { clearTimeout(timer); throw err; });
+}
 
 class LightStudio extends OnlineApp {
     constructor() {
         super();
-        this.on('initialized', () => this.setup().catch(err => console.error(err)));
+        this.pendingEntry = null;
+        this.on('appStatusProxyReady', () => this.activate());
+        this.on('initialized', () => this.setup().catch(err => { console.error('setup failed:', err); return Promise.resolve(this.initialized()).catch(e => console.error('initialized:', e)); }));
         this.on('entryPointExecute', uuid => this.open(uuid).catch(err => console.error(err)));
         this.on('changeVisibility', event => {
             if (event && event.visible === false && this.panel) this.panel.stop();
@@ -23,8 +33,32 @@ class LightStudio extends OnlineApp {
         });
         this.on('error', err => console.error(err));
     }
+    activate() {
+        if (typeof this.registerActive === 'function') Promise.resolve().then(() => this.registerActive()).catch(err => console.error('registerActive:', err));
+    }
     async open(uuid) {
-        if (this.ready && uuid) await this.rhmiApplication.openEntryState(uuid);
+        if (!uuid) return;
+        this.pendingEntry = uuid;
+        if (!this.ready || this.opening) return;
+        this.opening = true;
+        try {
+            for (let attempt = 0; attempt < 6; attempt++) {
+                try {
+                    const state = this.rhmiApplication.getByName('STUDIO');
+                    await bounded('map entry', () => this.rhmiApplication.mapEntryState(uuid, state), 2500);
+                    if (state && state.updateResources) {
+                        try { await bounded('screen resources', () => state.updateResources(), 2500); }
+                        catch (err) { console.error(err); }
+                    }
+                    await bounded('open entry', () => this.rhmiApplication.openEntryState(uuid), 2500);
+                    this.pendingEntry = null;
+                    return;
+                } catch (err) {
+                    console.error('open attempt:', err);
+                    if (attempt < 5) await new Promise(resolve => setTimeout(resolve, 800));
+                }
+            }
+        } finally { this.opening = false; }
     }
     async setup() {
         const hmi = this.rhmiApplication;
@@ -70,15 +104,19 @@ class LightStudio extends OnlineApp {
             const row = this.rows[index];
             if (row) this.panel.press(row);
         });
-        const entry = this.getEntryPoints().find(ep => this.appDescription.application.entryPoints
-            .some(desc => desc.uuid === ep.getDescription().uuid));
-        if (!entry) throw Error('MGU entry point unavailable');
-        await entry.init();
-        await hmi.mapEntryState(entry.getDescription().uuid, hmi.getByName('STUDIO'));
-        await entry.setAvailability('ENABLED');
-        this.ready = true;
+        // Activate and release the loading overlay even if an entry-point operation stalls.
+        this.activate();
+        const descriptions = this.appDescription && this.appDescription.application && this.appDescription.application.entryPoints || [];
+        const entries = this.getEntryPoints() || [];
+        const entry = entries.find(ep => descriptions.some(desc => desc.uuid === ep.getDescription().uuid));
+        if (entry) {
+            try { await bounded('entry init', () => entry.init(), 2500); } catch (err) { console.error(err); }
+            try { await bounded('entry availability', () => entry.setAvailability('ENABLED'), 2500); } catch (err) { console.error(err); }
+        } else console.error('MGU entry point unavailable');
         await this.initialized();
-        await this.open(this.getLastExecutedEntryPointUuid && this.getLastExecutedEntryPointUuid());
+        this.ready = true;
+        const uuid = this.pendingEntry || (this.getLastExecutedEntryPointUuid && this.getLastExecutedEntryPointUuid()) || (descriptions[0] && descriptions[0].uuid);
+        if (uuid) this.open(uuid).catch(err => console.error(err));
         this.redraw().catch(err => console.error('redraw:', err));
         try {
             this.telemetry = telemetry.create();
@@ -117,4 +155,5 @@ class LightStudio extends OnlineApp {
         finally { this.pending = false; }
     }
 }
-new LightStudio().start().catch(err => console.error(err));
+const app = new LightStudio();
+app.start().then(() => app.activate()).catch(err => console.error('app start:', err));
