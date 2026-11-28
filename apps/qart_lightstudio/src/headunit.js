@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const engine = require('./engine.js');
 const { Panel } = require('./panel.js');
+const telemetry = require('./mgu-telemetry.js');
 
 class LightStudio extends OnlineApp {
     constructor() {
@@ -25,6 +26,8 @@ class LightStudio extends OnlineApp {
     async setup() {
         const hmi = this.rhmiApplication;
         if (!hmi) return this.initialized();
+        this.telemetry = telemetry.create();
+        this.telemetry.start().catch(err => console.error('telemetry:', err));
         const dataPath = path.join(__dirname, '..', '..', 'data', 'light-scene.json');
         const slotPath = n => n === 1 ? dataPath : path.join(path.dirname(dataPath), 'scene-' + n + '.json');
         const store = {
@@ -48,6 +51,7 @@ class LightStudio extends OnlineApp {
         this.pending = false;
         this.revision = 0;
         this.panel = new Panel(store, () => this.redraw());
+        this.telemetryTimer = setInterval(() => { if (this.panel && this.panel.page === 'home') this.redraw(); }, 2000);
         this.menu.on('action', ev => {
             const index = Number(ev && ev.row);
             if (index === 0) { this.panel.stop(); return; }
@@ -81,7 +85,7 @@ class LightStudio extends OnlineApp {
             do {
                 seen = this.revision;
                 const rows = this.panel.rows();
-                const title = this.panel.status();
+                const title = this.panel.page === 'home' && this.telemetry ? telemetry.status(this.telemetry.snapshot(), Date.now()) : this.panel.status();
                 if (title !== this.lastStatus) {
                     await this.writeText(this.status, 0, 'SID_STUDIO_STATUS', title);
                     this.lastStatus = title;
