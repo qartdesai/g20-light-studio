@@ -17,6 +17,8 @@ class LightStudio extends OnlineApp {
         });
         this.on('shutdown', () => {
             if (this.panel) this.panel.stop();
+            if (this.telemetryTimer) clearInterval(this.telemetryTimer);
+            if (this.telemetry) this.telemetry.close();
             Promise.resolve(this.destroyBundles()).then(() => process.exit(0), () => process.exit(0));
         });
         this.on('error', err => console.error(err));
@@ -27,8 +29,6 @@ class LightStudio extends OnlineApp {
     async setup() {
         const hmi = this.rhmiApplication;
         if (!hmi) return this.initialized();
-        this.telemetry = telemetry.create();
-        this.telemetry.start().catch(err => console.error('telemetry:', err));
         const dataPath = path.join(__dirname, '..', '..', 'data', 'light-scene.json');
         const slotPath = n => n === 1 ? dataPath : path.join(path.dirname(dataPath), 'scene-' + n + '.json');
         const store = {
@@ -63,7 +63,6 @@ class LightStudio extends OnlineApp {
             } finally { await Promise.resolve(link.close()); }
         };
         this.panel = new Panel(store, () => this.redraw());
-        this.telemetryTimer = setInterval(() => { if (this.panel && this.panel.page === 'home') this.redraw(); }, 2000);
         this.menu.on('action', ev => {
             const index = Number(ev && ev.row);
             if (index === 0) { this.panel.stop(); return; }
@@ -71,7 +70,6 @@ class LightStudio extends OnlineApp {
             const row = this.rows[index];
             if (row) this.panel.press(row);
         });
-        await this.redraw();
         const entry = this.getEntryPoints().find(ep => this.appDescription.application.entryPoints
             .some(desc => desc.uuid === ep.getDescription().uuid));
         if (!entry) throw Error('MGU entry point unavailable');
@@ -81,6 +79,12 @@ class LightStudio extends OnlineApp {
         this.ready = true;
         await this.initialized();
         await this.open(this.getLastExecutedEntryPointUuid && this.getLastExecutedEntryPointUuid());
+        this.redraw().catch(err => console.error('redraw:', err));
+        try {
+            this.telemetry = telemetry.create();
+            this.telemetry.start().catch(err => console.error('telemetry:', err));
+            this.telemetryTimer = setInterval(() => { if (this.panel && this.panel.page === 'home' && !this.pending) this.redraw(); }, 2000);
+        } catch (err) { console.error('telemetry setup:', err); }
     }
     async writeText(component, row, key, text) {
         const values = {};
