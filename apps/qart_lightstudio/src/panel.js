@@ -40,7 +40,21 @@ class Panel {
         };
         add('Стоп · погасить предпросмотр', () => this.stop());
         if (this.page !== 'home') go('‹ Главное меню', 'home');
-        if (this.page === 'channels') {
+        if (this.page === 'headlights') {
+            add(this.headlightBusy ? 'Чтение фар…' : 'Прочитать обе фары', () => {
+                if (this.headlightBusy || !this.store.readHeadlights) return;
+                this.headlightBusy = true; this.headlightData = null;
+                Promise.resolve().then(() => this.store.readHeadlights()).then(data => { this.headlightData = data; }, err => { this.headlightData = {error:String(err.message || err)}; })
+                    .then(() => { this.headlightBusy = false; this.changed(); });
+            });
+            const data = this.headlightData;
+            if (data && data.error) add('Ошибка: ' + data.error, () => {});
+            if (data) ['left','right'].forEach(side => {
+                const label = side === 'left' ? 'Л' : 'П', list = data[side];
+                if (typeof list === 'string') add(label + ': ' + list, () => {});
+                else if (Array.isArray(list)) list.forEach(c => add(label + ' ' + c.channel + ': ' + c.pwmPercent + '% · ' + c.currentMilliamp + ' мА', () => {}));
+            });
+        } else if (this.page === 'channels') {
             const size = 10;
             const offset = this.channelPage * size;
             go('Редактор шагов ›', 'edit');
@@ -105,6 +119,7 @@ class Panel {
             add('Удалить шаг', () => { list.splice(i,1); this.page = 'edit'; });
             go('‹ К шагам', 'edit');
         } else {
+            if (this.store.readHeadlights) go('Проверка фар FLM02 ›', 'headlights');
             add('Аварийка · предпросмотр', () => play(presets[0], false));
             add('ФСО · демо 4 с', () => {
                 this.player.previewFso();

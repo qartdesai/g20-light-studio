@@ -5,6 +5,7 @@ const path = require('path');
 const engine = require('./engine.js');
 const { Panel } = require('./panel.js');
 const telemetry = require('./mgu-telemetry.js');
+const headlights = require('./headlight-mgu.js');
 
 class LightStudio extends OnlineApp {
     constructor() {
@@ -50,6 +51,17 @@ class LightStudio extends OnlineApp {
         this.rows = [];
         this.pending = false;
         this.revision = 0;
+        store.readHeadlights = async () => {
+            const link = await headlights.open();
+            try {
+                const out = {};
+                for (const side of ['left', 'right']) {
+                    try { out[side] = await link.read(side === 'left' ? 0x43 : 0x44); }
+                    catch (err) { out[side] = String(err.message || err); }
+                }
+                return out;
+            } finally { await Promise.resolve(link.close()); }
+        };
         this.panel = new Panel(store, () => this.redraw());
         this.telemetryTimer = setInterval(() => { if (this.panel && this.panel.page === 'home') this.redraw(); }, 2000);
         this.menu.on('action', ev => {

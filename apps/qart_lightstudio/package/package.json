@@ -1,6 +1,6 @@
 {
   "name": "qart_lightstudio",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Offline exterior light scene editor and simulator for BMW G20.",
   "main": "javascript/runner.js",
   "author": "qartdesai",

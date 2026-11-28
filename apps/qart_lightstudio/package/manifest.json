@@ -149,6 +149,15 @@
         "statusCarSpeed2": "rs"
       },
       "instances": "1"
+    },
+    "com.harman.infotainment.systemfunctions.tasu.tasu.InternalTasu": {
+      "instances": "SystemFunctionsInternalTasuInst1",
+      "methods": [
+        "sendTasuRequest"
+      ],
+      "broadcasts": [
+        "sendTasuResponse"
+      ]
     }
   },
   "services": {
