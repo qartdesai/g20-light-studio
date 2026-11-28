@@ -5,7 +5,7 @@
     "type": "OnlineApp",
     "name": "qart_lightstudio",
     "vendor": "qartdesai",
-    "version": "0.1.0",
+    "version": "0.1.4",
     "defaultLanguage": "en_GB",
     "stringBundleUuid": "49d8150e-dc73-53ad-b653-42e609a0d1ac",
     "resourceBundleUuid": "56007c40-b4a4-5a5b-a6da-3420543365fb",

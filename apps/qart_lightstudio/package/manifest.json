@@ -137,6 +137,27 @@
         "RegisterShutdownClient",
         "UnRegisterShutdownClient"
       ]
+    },
+    "de.bmw.infotainment.vehicle.CDS": {
+      "attributes": {
+        "statusEngineSpeed2": "rs"
+      },
+      "instances": "1"
+    },
+    "de.bmw.infotainment.vehicle.Vehicle2": {
+      "attributes": {
+        "statusCarSpeed2": "rs"
+      },
+      "instances": "1"
+    },
+    "com.harman.infotainment.systemfunctions.tasu.tasu.InternalTasu": {
+      "instances": "SystemFunctionsInternalTasuInst1",
+      "methods": [
+        "sendTasuRequest"
+      ],
+      "broadcasts": [
+        "sendTasuResponse"
+      ]
     }
   },
   "services": {

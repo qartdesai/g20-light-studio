@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "qart_lightstudio",
-  "version": "0.1.0",
+  "version": "0.1.4",
   "mguHmi": [
     "ID7"
   ],
@@ -11,9 +11,15 @@
     "src/engine.js",
     "src/panel.js",
     "src/packs.js",
-    "src/segments.js"
+    "src/segments.js",
+    "src/hardware.js",
+    "src/mgu-telemetry.js",
+    "src/flm02-read.js",
+    "src/headlight-reader.js",
+    "src/headlight-mgu.js"
   ],
   "sdk": [
-    "oap-sdk/src/core/OnlineApp.js"
+    "oap-sdk/src/core/OnlineApp.js",
+    "oap-sdk/src/someip/someipBuilders"
   ]
 }

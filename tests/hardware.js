@@ -1,0 +1,22 @@
+'use strict';
+const assert = require('assert');
+const {ReadOnlyTelemetry, checkCompatibility} = require('../apps/qart_lightstudio/src/hardware');
+(async () => {
+    const ids = [{address: 0x43, sgbd: '0F26C0'}, {address: 0x44, sgbd: '0f26d0'}, {address: 0x40, sgbd: '0F2680'}];
+    assert.deepStrictEqual([checkCompatibility(ids).identityMatches, checkCompatibility(ids).hardwareEnabled], [true, false]);
+    assert.strictEqual(checkCompatibility(ids.slice(1)).identityMatches, false);
+    assert.strictEqual(checkCompatibility(ids.concat(ids[0])).identityMatches, false);
+    const callbacks = {}; let shutdowns = 0; let now = 100;
+    const reader = new ReadOnlyTelemetry(async (iface, instance, handlers) => { Object.assign(callbacks, handlers); return {shutdown: () => shutdowns++}; }, () => now);
+    await reader.start();
+    callbacks.statusEngineSpeed2({actualValueRPMEngineCrankshaft: 2776});
+    callbacks.statusCarSpeed2({speedVehicleCentreOfGravity: 0});
+    assert.deepStrictEqual(reader.snapshot(), {rpm: {value: 694, receivedAt: 100}, speedKmh: {value: 0, receivedAt: 100}});
+    now = 200; callbacks.statusEngineSpeed2({actualValueRPMEngineCrankshaft: 65535});
+    assert.strictEqual(reader.snapshot().rpm, undefined);
+    await reader.close(); callbacks.statusCarSpeed2({speedVehicleCentreOfGravity: 64});
+    assert.deepStrictEqual(reader.snapshot(), {}); assert.strictEqual(shutdowns, 2);
+    const broken = new ReadOnlyTelemetry(async () => { throw Error('offline'); });
+    await broken.start(); assert.deepStrictEqual(broken.snapshot(), {}); await broken.close();
+    console.log('hardware adapter tests passed');
+})().catch(e => { console.error(e); process.exitCode = 1; });

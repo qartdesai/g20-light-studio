@@ -1,0 +1,13 @@
+'use strict';
+const assert = require('assert');
+const {parseFlm02} = require('../apps/qart_lightstudio/src/flm02-read');
+const bytes = [0x62,0xd6,0xdb];
+for(let i=0;i<15;i++) bytes.push(i,0x02,0xb6,3,4);
+const decoded = parseFlm02(bytes);
+assert.strictEqual(decoded.length,15);
+assert.deepStrictEqual(decoded[0],{channel:1,pwmPercent:0,currentMilliamp:694,rawVoltage:3,rawPhase:4});
+assert.strictEqual(decoded[14].channel,15);
+assert.throws(()=>parseFlm02(bytes.slice(0,-1)));
+assert.throws(()=>parseFlm02([0x7f,0x22,0x31]));
+assert.throws(()=>parseFlm02(bytes.map((v,i)=>i===3?101:v)));
+console.log('FLM02 read-only decoder tests passed');
